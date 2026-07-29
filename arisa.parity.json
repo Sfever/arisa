@@ -1,0 +1,14 @@
+{
+  "checkpoint": "C:\\Users\\Student\\Defactify_Image_Dataset\\finals\\arisa\\arisa.pth.tar",
+  "onnx": "C:\\Users\\Student\\Defactify_Image_Dataset\\finals\\arisa\\arisa.onnx",
+  "architecture": "convnext_base",
+  "resolution": 224,
+  "classes": [
+    "ai",
+    "real"
+  ],
+  "opset": 17,
+  "max_abs_error": 1.430511474609375e-06,
+  "mean_abs_error": 1.0915100574493408e-06,
+  "size_bytes": 350439001
+}

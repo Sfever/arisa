@@ -27,6 +27,94 @@ use an explicit artifact, DCT, or frequency branch.
 | Production AI threshold | 0.475757569 |
 | Stage-two trainable parameters | approximately 25.35M |
 
+## Deployment
+
+Use [`arisa.onnx`](arisa.onnx) for deployment. The model uses ONNX opset 17
+and supports dynamic batch sizes.
+
+| Tensor | Contract |
+|---|---|
+| Input name | `input_0` |
+| Input shape | `[batch, 3, 224, 224]` |
+| Input type | `float32` |
+| Output name | `output_0` |
+| Output shape | `[batch, 2]` logits |
+| Class order | `[ai, real]` |
+
+Preprocessing:
+
+1. Convert the image to RGB.
+2. Stretch-resize it to 224×224.
+3. Scale pixel values to `[0, 1]`.
+4. Normalize channels with ImageNet mean `(0.485, 0.456, 0.406)` and standard
+   deviation `(0.229, 0.224, 0.225)`.
+5. Transpose to NCHW layout and add the batch dimension.
+
+Apply softmax to the two output logits. Classify the image as **AI** when the
+probability at index `0` is at least **0.475757569**; otherwise classify it as
+**real**.
+
+The ONNX file can be used directly with any runtime supporting opset 17, such
+as ONNX Runtime with CPU, CUDA, TensorRT, or another compatible execution
+provider. No project-specific inference wrapper is required.
+
+The original PyTorch training checkpoint is available as
+[`arisa.pth.tar`](arisa.pth.tar). Export parity and metadata are recorded in
+[`arisa.parity.json`](arisa.parity.json).
+
+| File | Size | SHA-256 |
+|---|---:|---|
+| `arisa.onnx` | 350,439,001 bytes | `b477ccfa3c44a2ec1a54e8fb4b62981ed4202d14d50a20cd2f1ab0e65c8d637f` |
+| `arisa.pth.tar` | 553,227,583 bytes | `e89dd9bad2da915758ffa567bc9702a29dffea7f6f456fe8a92034ff3ad1d5cc` |
+
+### Demo UI
+
+The included Gradio demo accepts one image upload and runs ARISA. It can also
+perform live, same-image comparison with optional locally installed exports:
+
+- ARISA
+- [GAPL](https://huggingface.co/AbyssLumine/GAPL)
+- [B-Free](https://github.com/grip-unina/B-Free)
+- [Community Forensics](https://huggingface.co/OwensLab/commfor-model-224)
+
+Only ARISA's own weights are distributed with this project. GAPL, B-Free, and
+Community Forensics weights and derived ONNX files are **not redistributed**.
+The output table reports each locally available detector's independent
+decision, AI and real probabilities, threshold, execution provider, and
+inference time. It does not compute an ensemble vote. Qwen is not included.
+
+```bash
+pip install -r requirements.txt
+python app.py
+```
+
+Open the local URL printed by Gradio. The demo automatically uses ONNX Runtime
+CUDA when available and falls back to CPU. For GPU deployment, install
+`onnxruntime-gpu` in place of `onnxruntime`.
+
+The demo is reusable with another compatible ARISA export, comparison-model
+directory, or operating threshold:
+
+```bash
+python app.py --model path/to/model.onnx --comparison-dir path/to/models --threshold 0.475757569 --server-name 0.0.0.0 --port 7860
+```
+
+Run `python app.py --help` for all launch options. The reusable
+`create_demo()`, `compare_image()`, and `classify()` functions can also be
+imported from `app.py` without starting a server.
+
+To compare external detectors, obtain their checkpoints directly from the
+upstream projects under their respective licenses, export them into a local
+cache, and point the demo to that cache:
+
+```bash
+python export_comparison_models.py gapl bfree community_forensics --source-root path/to/upstream-checkpoints --output-dir path/to/local-cache
+python app.py --comparison-dir path/to/local-cache
+```
+
+The generated comparison exports use dynamic batch size and ONNX opset 17.
+
+
 ## Training
 
 ARISA uses two-stage fine-tuning:
@@ -83,6 +171,8 @@ Qwen parameter points use the nominal language-model class and exclude the
 separate vision projector. All CNN, ViT, GAPL, and B-Free counts were computed
 from instantiated model parameters.
 
+Please note that the result of other detector might be a result of contaminated train set. And Qwen's result is obtained by running a quantized model.
+
 ## Accuracy versus speed
 
 ![AIGen balanced accuracy versus measured throughput](assets/accuracy-vs-speed.png)
@@ -90,3 +180,5 @@ from instantiated model parameters.
 ARISA and older CNN runs use PyTorch or ONNX Runtime on CUDA,
 external detectors use FP32 PyTorch/CUDA, and Qwen uses 
 llama.cpp/Vulkan with Q4 Quantization.
+
+Unless stated otherwise, all tests are completed on RTX 5060 mobile with all layers in VRAM.
